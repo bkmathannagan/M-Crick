@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { InningsState, MatchState } from "@m-crick/cricket-engine";
+import type { BallEvent, InningsState, MatchState } from "@m-crick/cricket-engine";
+import { AnalyticsCharts } from "./AnalyticsCharts";
 
 function ballPillStyle(label: string) {
   if (label.includes("W")) {
@@ -22,16 +23,18 @@ function ballPillStyle(label: string) {
 export function ScorecardView({
   state,
   isLiveConnected,
+  events,
 }: {
   state: MatchState;
   isLiveConnected?: boolean;
+  events?: BallEvent[];
 }) {
   const [selectedInningsIdx, setSelectedInningsIdx] = useState(
     Math.max(state.innings.length - 1, 0)
   );
-  const [activeTab, setActiveTab] = useState<"scorecard" | "commentary" | "overs">(
-    "scorecard"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "scorecard" | "commentary" | "overs" | "analytics"
+  >("scorecard");
   const [copied, setCopied] = useState(false);
 
   const activeInnings: InningsState | undefined =
@@ -176,7 +179,7 @@ export function ScorecardView({
 
       {/* Tabs */}
       <div className="flex gap-2 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-        {(["scorecard", "commentary", "overs"] as const).map((tab) => (
+        {(["scorecard", "commentary", "overs", "analytics"] as const).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -371,6 +374,9 @@ export function ScorecardView({
             ))
           )}
         </div>
+      ) : null}
+      {activeInnings && activeTab === "analytics" ? (
+        <AnalyticsCharts state={state} innings={activeInnings} events={events} />
       ) : null}
     </div>
   );

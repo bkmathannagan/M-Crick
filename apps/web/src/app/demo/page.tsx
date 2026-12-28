@@ -106,8 +106,15 @@ export default function DemoScorerPage() {
       fielderId: null,
       newBatterId: opts.isWicket ? (nextBatter?.id ?? null) : null,
       battersCrossed: false,
-      wagonAngle: null,
-      wagonDistance: null,
+      wagonAngle: (opts.runsOffBat ?? 0) > 0 ? ((sequenceNo * 67) % 360) : null,
+      wagonDistance:
+        (opts.runsOffBat ?? 0) >= 6
+          ? 0.96
+          : (opts.runsOffBat ?? 0) === 4
+            ? 0.88
+            : (opts.runsOffBat ?? 0) > 0
+              ? 0.5
+              : null,
       shotType: null,
       pitchX: null,
       pitchY: null,
@@ -217,7 +224,7 @@ export default function DemoScorerPage() {
         </div>
       </div>
 
-      <ScorecardView state={state} />
+      <ScorecardView state={state} events={events} />
     </div>
   );
 }

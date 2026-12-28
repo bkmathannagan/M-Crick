@@ -121,3 +121,52 @@ export const ballEvents = pgTable(
     index("ball_events_match_idx").on(table.matchId),
   ]
 );
+
+export const tournaments = pgTable("tournaments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  city: text("city"),
+  ballType: text("ball_type").notNull().default("tennis"),
+  oversPerInnings: smallint("overs_per_innings").notNull().default(10),
+  organizerId: uuid("organizer_id").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const tournamentTeams = pgTable(
+  "tournament_teams",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tournamentId: uuid("tournament_id")
+      .notNull()
+      .references(() => tournaments.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    groupName: text("group_name").notNull().default("Group A"),
+  },
+  (table) => [
+    uniqueIndex("tournament_teams_unique_idx").on(table.tournamentId, table.teamId),
+  ]
+);
+
+export const tournamentFixtures = pgTable(
+  "tournament_fixtures",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tournamentId: uuid("tournament_id")
+      .notNull()
+      .references(() => tournaments.id, { onDelete: "cascade" }),
+    roundNumber: smallint("round_number").notNull(),
+    matchNumber: smallint("match_number").notNull(),
+    groupName: text("group_name").notNull().default("Group A"),
+    teamAId: uuid("team_a_id")
+      .notNull()
+      .references(() => teams.id),
+    teamBId: uuid("team_b_id")
+      .notNull()
+      .references(() => teams.id),
+    matchId: uuid("match_id").references(() => matches.id),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+  },
+  (table) => [index("tournament_fixtures_tourney_idx").on(table.tournamentId)]
+);

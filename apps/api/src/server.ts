@@ -6,6 +6,8 @@ import { createOtpProvider } from "./lib/otp.js";
 import { authRoutes } from "./routes/auth.js";
 import { teamRoutes } from "./routes/teams.js";
 import { matchRoutes } from "./routes/matches.js";
+import { playerRoutes } from "./routes/players.js";
+import { tournamentRoutes } from "./routes/tournaments.js";
 
 export async function buildApp() {
   const app = Fastify({ logger: true });
@@ -31,6 +33,8 @@ export async function buildApp() {
   await authRoutes(app, { otpProvider });
   await teamRoutes(app);
   await matchRoutes(app, { broadcaster });
+  await playerRoutes(app);
+  await tournamentRoutes(app);
 
   app.addHook("onClose", async () => {
     await broadcaster.close();

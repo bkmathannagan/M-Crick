@@ -21,117 +21,95 @@ import {
   initOfflineDb,
   loadMatchEvents,
 } from "../offline/eventQueue";
+import { WicketModal, type WicketSelection } from "../components/WicketModal";
 
-const LOCAL_MATCH_CONFIG: MatchConfig = {
-  matchId: "local-match-001",
-  title: "Morning Turf Match",
-  groundName: "Local Cricket Ground",
-  teamA: {
-    id: "team-a",
-    name: "M-Crick XI",
-    shortName: "MCX",
-    players: [
-      { id: "a1", name: "Rohan V" },
-      { id: "a2", name: "Karthik N" },
-      { id: "a3", name: "Arjun R" },
-      { id: "a4", name: "Siddharth" },
-      { id: "a5", name: "Vikram J" },
-    ],
-  },
-  teamB: {
-    id: "team-b",
-    name: "City Strikers",
-    shortName: "CST",
-    players: [
-      { id: "b1", name: "Pranav K" },
-      { id: "b2", name: "Deepak C" },
-      { id: "b3", name: "Harsh P" },
-      { id: "b4", name: "Nikhil G" },
-      { id: "b5", name: "Manish T" },
-    ],
-  },
-  rules: {
-    oversPerInnings: 6,
-    ballsPerOver: 6,
-    ballType: "tennis",
-    wideRuns: 1,
-    noBallRuns: 1,
-    reballOnWide: true,
-    reballOnNoBall: true,
-    lastManStands: false,
-    playersPerSide: 5,
-    superOverEnabled: true,
-    wagonWheelEnabled: false,
-  },
-  innings: [
-    {
-      inningsNumber: 1,
-      battingTeamId: "team-a",
-      bowlingTeamId: "team-b",
-      openingStrikerId: "a1",
-      openingNonStrikerId: "a2",
-      openingBowlerId: "b1",
-      isSuperOver: false,
-    },
-  ],
-};
-
-export function ScorerScreen() {
+export function ScorerScreen({
+  initialConfig,
+  onNewMatch,
+}: {
+  initialConfig: MatchConfig;
+  onNewMatch: () => void;
+}) {
+  const [config, setConfig] = useState<MatchConfig>(initialConfig);
   const [events, setEvents] = useState<BallEvent[]>([]);
   const [pendingSync, setPendingSync] = useState(0);
-  const [wagonWheelEnabled, setWagonWheelEnabled] = useState(false);
+  const [wagonWheelEnabled, setWagonWheelEnabled] = useState(
+    initialConfig.rules.wagonWheelEnabled
+  );
+  const [selectedBowlerId, setSelectedBowlerId] = useState<string | null>(
+    initialConfig.innings[0]?.openingBowlerId ?? null
+  );
+  const [wicketModalOpen, setWicketModalOpen] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Offline-ready (SQLite)");
 
   useEffect(() => {
     void (async () => {
       await initOfflineDb();
-      const loaded = await loadMatchEvents(LOCAL_MATCH_CONFIG.matchId);
+      const loaded = await loadMatchEvents(config.matchId);
       setEvents(loaded);
-      setPendingSync(await countPendingSync(LOCAL_MATCH_CONFIG.matchId));
+      setPendingSync(await countPendingSync(config.matchId));
     })();
-  }, []);
+  }, [config.matchId]);
 
-  const state = useMemo(
-    () => computeMatchState(LOCAL_MATCH_CONFIG, events),
-    [events]
-  );
-  const inn = state.innings[0]!;
+  const state = useMemo(() => computeMatchState(config, events), [config, events]);
+  const inn = state.innings[state.innings.length - 1]!;
 
-  const nextBatter = LOCAL_MATCH_CONFIG.teamA.players.find(
-    (p) => !inn.batting.some((b) => b.playerId === p.id)
+  const battingTeam =
+    inn.battingTeamId === config.teamA.id ? config.teamA : config.teamB;
+  const bowlingTeam =
+    inn.bowlingTeamId === config.teamA.id ? config.teamA : config.teamB;
+
+  const activeBowlerId =
+    inn.currentBowlerId ?? selectedBowlerId ?? bowlingTeam.players[0]!.id;
+
+  const strikerRef =
+    battingTeam.players.find((p) => p.id === inn.currentStrikerId) ??
+    battingTeam.players[0] ??
+    null;
+  const nonStrikerRef =
+    battingTeam.players.find((p) => p.id === inn.currentNonStrikerId) ??
+    battingTeam.players[1] ??
+    null;
+
+  const availableBatters = battingTeam.players.filter(
+    (p) => !inn.batting.some((b) => b.playerId === p.id && (b.isOut || b.isAtCrease))
   );
 
   const recordBall = async (opts: {
     runsOffBat?: number;
     extraType?: ExtraType | null;
     extraRuns?: number;
-    isWicket?: boolean;
+    wicket?: WicketSelection;
   }) => {
     if (inn.isCompleted) return;
-    const sequenceNo = events.length + 1;
-    const strikerId = inn.currentStrikerId ?? "a1";
-    const nonStrikerId = inn.currentNonStrikerId ?? "a2";
-    const bowlerId = inn.currentBowlerId ?? "b1";
+    const innEvents = events.filter((e) => e.inningsNumber === inn.inningsNumber);
+    const sequenceNo = innEvents.length + 1;
+    const strikerId = inn.currentStrikerId ?? battingTeam.players[0]!.id;
+    const nonStrikerId = inn.currentNonStrikerId ?? battingTeam.players[1]!.id;
 
     const ev: BallEvent = {
-      id: `${LOCAL_MATCH_CONFIG.matchId}-1-${sequenceNo}`,
-      matchId: LOCAL_MATCH_CONFIG.matchId,
-      inningsNumber: 1,
+      id: `${config.matchId}-${inn.inningsNumber}-${sequenceNo}`,
+      matchId: config.matchId,
+      inningsNumber: inn.inningsNumber,
       sequenceNo,
       strikerId,
       nonStrikerId,
-      bowlerId,
+      bowlerId: activeBowlerId,
       runsOffBat: opts.runsOffBat ?? 0,
       extraType: opts.extraType ?? null,
       extraRuns: opts.extraRuns ?? 0,
-      isWicket: opts.isWicket ?? false,
-      wicketType: opts.isWicket ? "BOWLED" : null,
-      dismissedPlayerId: opts.isWicket ? strikerId : null,
-      fielderId: null,
-      newBatterId: opts.isWicket ? (nextBatter?.id ?? null) : null,
-      battersCrossed: false,
-      wagonAngle: wagonWheelEnabled && (opts.runsOffBat ?? 0) > 0 ? 45 : null,
-      wagonDistance: wagonWheelEnabled && (opts.runsOffBat ?? 0) > 0 ? 0.85 : null,
+      isWicket: Boolean(opts.wicket),
+      wicketType: opts.wicket?.wicketType ?? null,
+      dismissedPlayerId: opts.wicket?.dismissedPlayerId ?? null,
+      fielderId: opts.wicket?.fielderId ?? null,
+      newBatterId: opts.wicket?.newBatterId ?? null,
+      battersCrossed: opts.wicket?.battersCrossed ?? false,
+      wagonAngle:
+        wagonWheelEnabled && (opts.runsOffBat ?? 0) > 0
+          ? (sequenceNo * 67) % 360
+          : null,
+      wagonDistance:
+        wagonWheelEnabled && (opts.runsOffBat ?? 0) > 0 ? 0.85 : null,
       shotType: null,
       pitchX: null,
       pitchY: null,
@@ -140,21 +118,43 @@ export function ScorerScreen() {
       isDeleted: false,
     };
 
-    // Write to local SQLite first for zero-data-loss offline scoring
     await enqueueBallEvent(ev);
     setEvents((prev) => [...prev, ev]);
-    setPendingSync(await countPendingSync(LOCAL_MATCH_CONFIG.matchId));
+    setPendingSync(await countPendingSync(config.matchId));
   };
 
   const handleUndo = async () => {
-    const revIdx = [...events].reverse().findIndex((e) => !e.isDeleted);
+    const revIdx = [...events]
+      .reverse()
+      .findIndex((e) => !e.isDeleted && e.inningsNumber === inn.inningsNumber);
     if (revIdx === -1) return;
     const targetIdx = events.length - 1 - revIdx;
     const updated: BallEvent = { ...events[targetIdx]!, isDeleted: true };
 
     await enqueueBallEvent(updated);
     setEvents((prev) => prev.map((e, i) => (i === targetIdx ? updated : e)));
-    setPendingSync(await countPendingSync(LOCAL_MATCH_CONFIG.matchId));
+    setPendingSync(await countPendingSync(config.matchId));
+  };
+
+  const handleStartSecondInnings = () => {
+    const nextBatting = bowlingTeam;
+    const nextBowling = battingTeam;
+    setConfig((prev) => ({
+      ...prev,
+      innings: [
+        ...prev.innings,
+        {
+          inningsNumber: 2,
+          battingTeamId: nextBatting.id,
+          bowlingTeamId: nextBowling.id,
+          openingStrikerId: nextBatting.players[0]?.id,
+          openingNonStrikerId: nextBatting.players[1]?.id,
+          openingBowlerId: nextBowling.players[0]?.id,
+          isSuperOver: false,
+        },
+      ],
+    }));
+    setSelectedBowlerId(nextBowling.players[0]?.id ?? null);
   };
 
   const handleManualSync = async () => {
@@ -162,16 +162,16 @@ export function ScorerScreen() {
     try {
       setSyncMessage("Syncing...");
       const result = await flushPendingEvents(
-        LOCAL_MATCH_CONFIG.matchId,
+        config.matchId,
         "local-dev-lease",
         apiUrl
       );
-      if (result.leaseConflict) {
-        setSyncMessage("Lease conflict: another scorer took over");
-      } else {
-        setSyncMessage(`Synced ${result.synced} ball(s)`);
-      }
-      setPendingSync(await countPendingSync(LOCAL_MATCH_CONFIG.matchId));
+      setSyncMessage(
+        result.leaseConflict
+          ? "Lease conflict: another scorer took over"
+          : `Synced ${result.synced} ball(s)`
+      );
+      setPendingSync(await countPendingSync(config.matchId));
     } catch {
       setSyncMessage("Offline — queued safely in SQLite");
     }
@@ -184,11 +184,16 @@ export function ScorerScreen() {
         <View style={styles.scoreCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.teamTitle}>{inn.battingTeamName}</Text>
-            <Pressable onPress={handleManualSync} style={styles.syncBadge}>
-              <Text style={styles.syncBadgeText}>
-                {pendingSync > 0 ? `${pendingSync} queued • Sync` : "Synced"}
-              </Text>
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable onPress={handleManualSync} style={styles.syncBadge}>
+                <Text style={styles.syncBadgeText}>
+                  {pendingSync > 0 ? `${pendingSync} queued • Sync` : "Synced"}
+                </Text>
+              </Pressable>
+              <Pressable onPress={onNewMatch} style={styles.newBtn}>
+                <Text style={styles.newBtnText}>New</Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.scoreRow}>
@@ -199,6 +204,7 @@ export function ScorerScreen() {
               ({inn.oversDisplay} / {inn.maxOvers} ov)
             </Text>
           </View>
+          <Text style={styles.summaryText}>{state.result.summaryText}</Text>
           <Text style={styles.metaText}>
             CRR: {inn.runRate.toFixed(2)} • {syncMessage}
           </Text>
@@ -235,6 +241,43 @@ export function ScorerScreen() {
           </View>
         </View>
 
+        {/* End-of-Over Bowler Picker */}
+        {inn.needsNewBowler && !inn.isCompleted ? (
+          <View style={styles.bannerCard}>
+            <Text style={styles.bannerTitle}>Over Complete — Pick Next Bowler</Text>
+            <View style={styles.bowlerRow}>
+              {bowlingTeam.players.map((p) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() => setSelectedBowlerId(p.id)}
+                  style={[
+                    styles.bowlerChip,
+                    activeBowlerId === p.id && styles.bowlerChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.bowlerChipText,
+                      activeBowlerId === p.id && styles.textWhite,
+                    ]}
+                  >
+                    {p.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Innings Break CTA */}
+        {state.result.status === "INNINGS_BREAK" ? (
+          <Pressable onPress={handleStartSecondInnings} style={styles.inningsBtn}>
+            <Text style={styles.inningsBtnText}>
+              Start 2nd Innings ({bowlingTeam.name} Chase) →
+            </Text>
+          </Pressable>
+        ) : null}
+
         {/* Scorer Options */}
         <View style={styles.toggleRow}>
           <Text style={styles.toggleLabel}>Capture Wagon Wheel</Text>
@@ -250,6 +293,7 @@ export function ScorerScreen() {
           {[0, 1, 2, 3, 4, 6].map((r) => (
             <Pressable
               key={r}
+              disabled={inn.isCompleted}
               onPress={() => void recordBall({ runsOffBat: r })}
               style={[
                 styles.runBtn,
@@ -270,25 +314,29 @@ export function ScorerScreen() {
 
         <View style={styles.actionRow}>
           <Pressable
+            disabled={inn.isCompleted}
             onPress={() => void recordBall({ extraType: "WD" })}
             style={[styles.actionBtn, styles.btnExtra]}
           >
             <Text style={styles.extraText}>WD</Text>
           </Pressable>
           <Pressable
+            disabled={inn.isCompleted}
             onPress={() => void recordBall({ extraType: "NB" })}
             style={[styles.actionBtn, styles.btnExtra]}
           >
             <Text style={styles.extraText}>NB</Text>
           </Pressable>
           <Pressable
+            disabled={inn.isCompleted}
             onPress={() => void recordBall({ extraType: "LB", extraRuns: 1 })}
             style={[styles.actionBtn, styles.btnNeutral]}
           >
             <Text style={styles.textDark}>1 LB</Text>
           </Pressable>
           <Pressable
-            onPress={() => void recordBall({ isWicket: true })}
+            disabled={inn.isCompleted}
+            onPress={() => setWicketModalOpen(true)}
             style={[styles.actionBtn, styles.btnOut]}
           >
             <Text style={styles.textWhite}>OUT</Text>
@@ -301,6 +349,19 @@ export function ScorerScreen() {
           </Pressable>
         </View>
       </ScrollView>
+
+      <WicketModal
+        visible={wicketModalOpen}
+        striker={strikerRef}
+        nonStriker={nonStrikerRef}
+        availableBatters={availableBatters}
+        fielders={bowlingTeam.players}
+        onClose={() => setWicketModalOpen(false)}
+        onConfirm={(selection) => {
+          setWicketModalOpen(false);
+          void recordBall({ wicket: selection });
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -320,6 +381,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  headerActions: { flexDirection: "row", gap: 6, alignItems: "center" },
   teamTitle: { fontSize: 16, fontWeight: "800", color: "#065f46" },
   syncBadge: {
     backgroundColor: "#ecfdf5",
@@ -329,11 +391,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#a7f3d0",
   },
-  syncBadgeText: { fontSize: 12, fontWeight: "700", color: "#047857" },
+  syncBadgeText: { fontSize: 11, fontWeight: "700", color: "#047857" },
+  newBtn: {
+    backgroundColor: "#f1f5f9",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  newBtnText: { fontSize: 11, fontWeight: "800", color: "#334155" },
   scoreRow: { flexDirection: "row", alignItems: "baseline", gap: 10, marginTop: 6 },
   bigScore: { fontSize: 48, fontWeight: "900", color: "#0f172a" },
   oversText: { fontSize: 18, fontWeight: "700", color: "#475569" },
-  metaText: { marginTop: 4, fontSize: 13, fontWeight: "600", color: "#64748b" },
+  summaryText: { marginTop: 4, fontSize: 13, fontWeight: "800", color: "#059669" },
+  metaText: { marginTop: 2, fontSize: 12, fontWeight: "600", color: "#64748b" },
   overRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -360,6 +430,33 @@ const styles = StyleSheet.create({
   ballPillText: { fontSize: 12, fontWeight: "800" },
   pillTextDark: { color: "#0f172a" },
   pillTextLight: { color: "#ffffff" },
+  bannerCard: {
+    backgroundColor: "#fffbeb",
+    borderColor: "#fcd34d",
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 12,
+    gap: 8,
+  },
+  bannerTitle: { fontSize: 13, fontWeight: "800", color: "#92400e" },
+  bowlerRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  bowlerChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
+  },
+  bowlerChipActive: { backgroundColor: "#059669", borderColor: "#047857" },
+  bowlerChipText: { fontSize: 12, fontWeight: "700", color: "#0f172a" },
+  inningsBtn: {
+    backgroundColor: "#0284c7",
+    borderRadius: 14,
+    paddingVertical: 15,
+    alignItems: "center",
+  },
+  inningsBtnText: { color: "#ffffff", fontSize: 15, fontWeight: "900" },
   toggleRow: {
     flexDirection: "row",
     justifyContent: "space-between",

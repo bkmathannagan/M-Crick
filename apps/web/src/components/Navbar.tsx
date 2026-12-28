@@ -46,6 +46,12 @@ export function Navbar() {
             Matches
           </Link>
           <Link
+            href="/tournaments"
+            className="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Tournaments
+          </Link>
+          <Link
             href="/demo"
             className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white shadow-sm hover:bg-emerald-700"
           >
