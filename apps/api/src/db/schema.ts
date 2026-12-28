@@ -1,0 +1,123 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { InningsSetup, MatchRules } from "@m-crick/cricket-engine";
+
+export const users = pgTable("users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  phone: text("phone").notNull().unique(),
+  name: text("name").notNull(),
+  city: text("city"),
+  battingStyle: text("batting_style"),
+  bowlingStyle: text("bowling_style"),
+  /**
+   * True when a player was added to a team by phone before signing up.
+   * Automatically flips to false when that phone number verifies OTP.
+   */
+  isShadow: boolean("is_shadow").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const teams = pgTable("teams", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  shortName: text("short_name").notNull(),
+  city: text("city"),
+  createdById: uuid("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const teamPlayers = pgTable(
+  "team_players",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("PLAYER"), // CAPTAIN | VICE_CAPTAIN | WICKETKEEPER | PLAYER
+    joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("team_players_team_user_idx").on(table.teamId, table.userId)]
+);
+
+export const matches = pgTable(
+  "matches",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    title: text("title"),
+    groundName: text("ground_name"),
+    teamAId: uuid("team_a_id")
+      .notNull()
+      .references(() => teams.id),
+    teamBId: uuid("team_b_id")
+      .notNull()
+      .references(() => teams.id),
+    tossWinnerId: uuid("toss_winner_id").references(() => teams.id),
+    tossDecision: text("toss_decision"), // BAT | BOWL
+    rulesJson: jsonb("rules_json").$type<MatchRules>().notNull(),
+    inningsSetupJson: jsonb("innings_setup_json").$type<InningsSetup[]>().notNull().default([]),
+    status: text("status").notNull().default("LIVE"), // NOT_STARTED | LIVE | COMPLETED
+    scorerId: uuid("scorer_id").references(() => users.id),
+    scorerLeaseToken: text("scorer_lease_token").notNull(),
+    scorerLeaseExpiresAt: timestamp("scorer_lease_expires_at", { withTimezone: true }),
+    createdById: uuid("created_by_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("matches_status_created_idx").on(table.status, table.createdAt)]
+);
+
+export const ballEvents = pgTable(
+  "ball_events",
+  {
+    id: text("id").primaryKey(), // Client-generated UUID for offline idempotency
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    inningsNumber: smallint("innings_number").notNull(),
+    sequenceNo: integer("sequence_no").notNull(),
+    strikerId: text("striker_id").notNull(),
+    nonStrikerId: text("non_striker_id").notNull(),
+    bowlerId: text("bowler_id").notNull(),
+    runsOffBat: smallint("runs_off_bat").notNull().default(0),
+    extraType: text("extra_type"), // WD | NB | B | LB | PEN
+    extraRuns: smallint("extra_runs").notNull().default(0),
+    isWicket: boolean("is_wicket").notNull().default(false),
+    wicketType: text("wicket_type"),
+    dismissedPlayerId: text("dismissed_player_id"),
+    fielderId: text("fielder_id"),
+    newBatterId: text("new_batter_id"),
+    battersCrossed: boolean("batters_crossed").notNull().default(false),
+    wagonAngle: real("wagon_angle"),
+    wagonDistance: real("wagon_distance"),
+    shotType: text("shot_type"),
+    pitchX: real("pitch_x"),
+    pitchY: real("pitch_y"),
+    commentaryNote: text("commentary_note"),
+    clientTs: timestamp("client_ts", { withTimezone: true }).notNull(),
+    isDeleted: boolean("is_deleted").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("ball_events_match_inn_seq_idx").on(
+      table.matchId,
+      table.inningsNumber,
+      table.sequenceNo
+    ),
+    index("ball_events_match_idx").on(table.matchId),
+  ]
+);

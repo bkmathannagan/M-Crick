@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "M-Crick",
+    "slug": "m-crick",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.mcrick.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#059669"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.mcrick.app",
+      "supportsTablet": true
+    },
+    "plugins": ["expo-sqlite"]
+  }
+}
