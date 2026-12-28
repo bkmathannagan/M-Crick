@@ -5,8 +5,13 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "extra": {
+      "liveWebUrl": "https://m-crick-live.cloud.run",
+      "cloudRunUrl": "https://m-crick-305703516288.asia-southeast1.run.app"
+    },
     "android": {
       "package": "com.mcrick.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#059669"
       }

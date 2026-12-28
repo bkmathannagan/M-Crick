@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FirebaseProvider } from "@/components/FirebaseProvider";
 import { Navbar } from "@/components/Navbar";
 import "./globals.css";
 
@@ -16,8 +17,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen antialiased">
-        <Navbar />
-        <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+        <FirebaseProvider>
+          <Navbar />
+          <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+        </FirebaseProvider>
       </body>
     </html>
   );

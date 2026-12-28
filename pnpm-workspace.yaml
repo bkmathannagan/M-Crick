@@ -7,3 +7,5 @@ allowBuilds:
   sharp: true
   "@tailwindcss/oxide": true
   unrs-resolver: true
+  "@firebase/util": true
+  protobufjs: true
