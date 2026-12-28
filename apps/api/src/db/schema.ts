@@ -170,3 +170,50 @@ export const tournamentFixtures = pgTable(
   },
   (table) => [index("tournament_fixtures_tourney_idx").on(table.tournamentId)]
 );
+
+/**
+ * Verified Grounds Directory: enforces unique external place_id (Google Places / Mapbox)
+ * so ground owners cannot create duplicate listings to escape bad ratings.
+ */
+export const grounds = pgTable(
+  "grounds",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    placeId: text("place_id").notNull().unique(),
+    name: text("name").notNull(),
+    city: text("city").notNull(),
+    address: text("address"),
+    latitude: real("latitude"),
+    longitude: real("longitude"),
+    pitchType: text("pitch_type").notNull().default("turf"), // turf | matting | cement | astroturf
+    avgRating: real("avg_rating").notNull().default(0),
+    ratingCount: integer("rating_count").notNull().default(0),
+    verified: boolean("verified").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("grounds_city_idx").on(table.city)]
+);
+
+export const groundReviews = pgTable("ground_reviews", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  groundId: uuid("ground_id")
+    .notNull()
+    .references(() => grounds.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id),
+  rating: smallint("rating").notNull(), // 1..5
+  pitchQuality: smallint("pitch_quality").notNull(), // 1..5
+  comment: text("comment"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const matchFeeSplits = pgTable("match_fee_splits", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  matchId: uuid("match_id").references(() => matches.id, { onDelete: "cascade" }),
+  captainName: text("captain_name").notNull(),
+  upiId: text("upi_id").notNull(),
+  totalAmountInr: integer("total_amount_inr").notNull(),
+  playerCount: smallint("player_count").notNull(),
+  perPlayerInr: integer("per_player_inr").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

@@ -52,6 +52,18 @@ export function Navbar() {
             Tournaments
           </Link>
           <Link
+            href="/captain"
+            className="rounded-lg px-3 py-1.5 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Captain
+          </Link>
+          <Link
+            href="/overlay/demo"
+            className="hidden rounded-lg px-3 py-1.5 text-slate-700 hover:bg-slate-100 md:inline dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            OBS Ticker
+          </Link>
+          <Link
             href="/demo"
             className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white shadow-sm hover:bg-emerald-700"
           >

@@ -8,6 +8,7 @@ import { teamRoutes } from "./routes/teams.js";
 import { matchRoutes } from "./routes/matches.js";
 import { playerRoutes } from "./routes/players.js";
 import { tournamentRoutes } from "./routes/tournaments.js";
+import { groundRoutes } from "./routes/grounds.js";
 
 export async function buildApp() {
   const app = Fastify({ logger: true });
@@ -35,6 +36,7 @@ export async function buildApp() {
   await matchRoutes(app, { broadcaster });
   await playerRoutes(app);
   await tournamentRoutes(app);
+  await groundRoutes(app);
 
   app.addHook("onClose", async () => {
     await broadcaster.close();

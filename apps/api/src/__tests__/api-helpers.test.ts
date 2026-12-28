@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { createOtpProvider, normalizePhone } from "../lib/otp.js";
 import { createMatchBroadcaster } from "../lib/redis.js";
+import { buildUpiPaymentLink } from "../routes/grounds.js";
 import type { MatchState } from "@m-crick/cricket-engine";
 
 describe("API helpers", () => {
+  it("builds valid INR UPI deep links for captain match-fee splits", () => {
+    const link = buildUpiPaymentLink({
+      upiId: "rohan@okicici",
+      captainName: "Rohan Verma",
+      amountInr: 350,
+      note: "Sunday Turf Fee",
+    });
+    expect(link).toContain("upi://pay?");
+    expect(link).toContain("pa=rohan%40okicici");
+    expect(link).toContain("am=350");
+    expect(link).toContain("cu=INR");
+  });
   it("normalizes Indian 10-digit and E.164 phone numbers consistently", () => {
     expect(normalizePhone("9876543210")).toBe("+919876543210");
     expect(normalizePhone("919876543210")).toBe("+919876543210");
