@@ -1,11 +1,18 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import type { MatchState } from "@m-crick/cricket-engine";
+import { doc, onSnapshot } from "firebase/firestore";
+import {
+  computeMatchState,
+  type BallEvent,
+  type MatchConfig,
+  type MatchState,
+} from "@m-crick/cricket-engine";
+import { useFirebase } from "@/components/FirebaseProvider";
+import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 
 const DEMO_OVERLAY_STATE = {
   battingTeam: "BLR BLASTERS",
-  bowlingTeam: "KRM KINGS",
   score: "142/3",
   overs: "15.4",
   crr: "9.06",
@@ -18,7 +25,7 @@ const DEMO_OVERLAY_STATE = {
 
 /**
  * OBS Studio / vMix Browser Source Live Score Ticker Overlay (1920x1080 transparent).
- * Point OBS Browser Source to: http://<host>/overlay/<matchId> (or /overlay/demo)
+ * Subscribes live to Firestore /matches/{id} (or renders demo mode for /overlay/demo).
  */
 export default function BroadcastOverlayPage({
   params,
@@ -26,37 +33,43 @@ export default function BroadcastOverlayPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const { user } = useFirebase();
   const [liveState, setLiveState] = useState<MatchState | null>(null);
   const [flashBanner, setFlashBanner] = useState<"FOUR" | "SIX" | "WICKET" | null>(
     null
   );
 
   useEffect(() => {
-    if (id === "demo") return;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-    const es = new EventSource(`${apiUrl}/api/matches/${id}/stream`);
+    if (id === "demo" || !user) return;
 
-    const handleState = (raw: string) => {
-      const next = JSON.parse(raw) as MatchState;
-      setLiveState(next);
-      const latestInn = next.innings[next.innings.length - 1];
-      const lastBall = latestInn?.recentCommentary[0];
-      if (lastBall?.isWicket) {
-        setFlashBanner("WICKET");
-        setTimeout(() => setFlashBanner(null), 3500);
-      } else if (lastBall?.label === "6") {
-        setFlashBanner("SIX");
-        setTimeout(() => setFlashBanner(null), 3500);
-      } else if (lastBall?.label === "4") {
-        setFlashBanner("FOUR");
-        setTimeout(() => setFlashBanner(null), 3500);
-      }
-    };
+    const unsub = onSnapshot(
+      doc(db, "matches", id),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const cfg = JSON.parse(String(data.configJson)) as MatchConfig;
+        const evs = JSON.parse(String(data.eventsJson)) as BallEvent[];
+        const next = computeMatchState(cfg, evs);
+        setLiveState(next);
 
-    es.addEventListener("snapshot", (e) => handleState((e as MessageEvent).data));
-    es.addEventListener("update", (e) => handleState((e as MessageEvent).data));
-    return () => es.close();
-  }, [id]);
+        const latestInn = next.innings[next.innings.length - 1];
+        const lastBall = latestInn?.recentCommentary[0];
+        if (lastBall?.isWicket) {
+          setFlashBanner("WICKET");
+          setTimeout(() => setFlashBanner(null), 3500);
+        } else if (lastBall?.label === "6") {
+          setFlashBanner("SIX");
+          setTimeout(() => setFlashBanner(null), 3500);
+        } else if (lastBall?.label === "4") {
+          setFlashBanner("FOUR");
+          setTimeout(() => setFlashBanner(null), 3500);
+        }
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, `matches/${id}`)
+    );
+
+    return () => unsub();
+  }, [id, user]);
 
   const inn = liveState?.innings[liveState.innings.length - 1];
   const striker = inn?.batting.find((b) => b.isStriker);
@@ -76,7 +89,10 @@ export default function BroadcastOverlayPage({
           ? { name: nonStriker.name, runs: nonStriker.runs, balls: nonStriker.balls }
           : null,
         bowler: bowler
-          ? { name: bowler.name, figs: `${bowler.wickets}-${bowler.runsConceded} (${bowler.oversDisplay})` }
+          ? {
+              name: bowler.name,
+              figs: `${bowler.wickets}-${bowler.runsConceded} (${bowler.oversDisplay})`,
+            }
           : null,
         overBalls: inn.currentOverBalls,
         status: liveState?.result.summaryText.toUpperCase() ?? "",
@@ -84,8 +100,7 @@ export default function BroadcastOverlayPage({
     : DEMO_OVERLAY_STATE;
 
   return (
-    <div className="fixed inset-0 flex flex-col justify-end bg-transparent p-6 pointer-events-none">
-      {/* Animated Boundary / Wicket Event Banner */}
+    <div className="pointer-events-none fixed inset-0 flex flex-col justify-end bg-transparent p-6">
       {flashBanner ? (
         <div className="mb-3 flex justify-center">
           <div
@@ -102,9 +117,7 @@ export default function BroadcastOverlayPage({
         </div>
       ) : null}
 
-      {/* TV Lower-Third Broadcast Ticker */}
       <div className="mx-auto flex w-full max-w-5xl overflow-hidden rounded-2xl border border-white/20 bg-slate-950/95 text-white shadow-2xl">
-        {/* Team & Score Block */}
         <div className="flex items-center gap-4 bg-gradient-to-r from-emerald-700 to-emerald-600 px-5 py-3">
           <div>
             <div className="text-[11px] font-extrabold tracking-widest text-emerald-100">
@@ -119,7 +132,6 @@ export default function BroadcastOverlayPage({
           </div>
         </div>
 
-        {/* Batters */}
         <div className="flex flex-1 items-center justify-around border-r border-slate-800 px-4 py-2 text-xs">
           {display.striker ? (
             <div>
@@ -145,7 +157,6 @@ export default function BroadcastOverlayPage({
           ) : null}
         </div>
 
-        {/* Bowler & Current Over */}
         <div className="flex items-center gap-4 px-5 py-2">
           {display.bowler ? (
             <div className="text-xs">

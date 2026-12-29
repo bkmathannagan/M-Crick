@@ -51,6 +51,25 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ownerId", "placeId", "name", "city", "pitchType", "lat", "lng", "createdAt"]
+    },
+    "CricketTournament": {
+      "title": "Cricket Tournament",
+      "description": "Grassroots cricket tournament with teams, schedule, and points table.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 80 },
+        "ballType": { "type": "string", "enum": ["leather", "tennis", "box", "other"] },
+        "oversPerInnings": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "teamsJson": { "type": "string", "maxLength": 20000 },
+        "resultsJson": { "type": "string", "maxLength": 100000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "city", "ballType", "oversPerInnings", "isPublic", "teamsJson", "resultsJson", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -65,6 +84,10 @@
     "/grounds/{groundId}": {
       "schema": "VerifiedGround",
       "description": "Verified grassroots cricket grounds with map coordinates"
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": "CricketTournament",
+      "description": "Grassroots cricket tournaments with teams and points tables"
     }
   }
 }

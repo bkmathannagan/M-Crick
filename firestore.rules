@@ -4,11 +4,13 @@ rules_version = '2';
 // - Collection users (ID: Firebase Auth UID) -> fields: uid (string <= 128, required, immutable), displayName (string <= 100, required), photoURL (string <= 2048, optional), city (string <= 80, optional), createdAt (string <= 64, required, immutable). No PII (email/phone).
 // - Collection matches (ID: matchId) -> fields: id (string <= 128, required, immutable), ownerId (string <= 128, required, immutable), ownerName (string <= 100, optional), title (string <= 120, required), groundName (string <= 120, optional), ballType (enum: leather|tennis|box|other, required), oversPerInnings (number 1..100, required), status (enum: NOT_STARTED|LIVE|INNINGS_BREAK|SUPER_OVER_REQUIRED|COMPLETED, required), isPublic (bool, required), summaryText (string <= 240, optional), configJson (string <= 20000, required), eventsJson (string <= 200000, required), createdAt (string <= 64, required, immutable), updatedAt (string <= 64, required).
 // - Collection grounds (ID: groundId) -> fields: id (string <= 128, required, immutable), ownerId (string <= 128, required, immutable), placeId (string <= 160, required, immutable), name (string <= 120, required), city (string <= 80, required), pitchType (enum: turf|matting|astroturf|cement, required), lat (number -90..90, required), lng (number -180..180, required), createdAt (string <= 64, required, immutable).
+// - Collection tournaments (ID: tournamentId) -> fields: id (string <= 128, required, immutable), ownerId (string <= 128, required, immutable), name (string <= 120, required), city (string <= 80, required), ballType (enum: leather|tennis|box|other, required), oversPerInnings (number 1..100, required), isPublic (bool, required), teamsJson (string <= 20000, required), resultsJson (string <= 100000, required), createdAt (string <= 64, required, immutable), updatedAt (string <= 64, required).
 //
 // Access Matrix:
 // - users/{userId}: get, list -> authenticated users (PII-free discovery); create -> owner (uid == userId == request.auth.uid); update -> owner (uid & createdAt immutable); delete -> owner.
 // - matches/{matchId}: get, list -> authenticated users if resource.data.isPublic == true OR resource.data.ownerId == request.auth.uid; create -> authenticated owner (ownerId == request.auth.uid && id == matchId); update -> owner (id, ownerId, createdAt immutable); delete -> owner.
 // - grounds/{groundId}: get, list -> authenticated users; create -> authenticated owner (ownerId == request.auth.uid && id == groundId); update -> owner (id, ownerId, placeId, createdAt immutable); delete -> owner.
+// - tournaments/{tournamentId}: get, list -> authenticated users if resource.data.isPublic == true OR resource.data.ownerId == request.auth.uid; create -> authenticated owner (ownerId == request.auth.uid && id == tournamentId); update -> owner (id, ownerId, createdAt immutable); delete -> owner.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -78,6 +80,28 @@ service cloud.firestore {
         && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64;
     }
 
+    function isValidTournament(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'city', 'ballType', 'oversPerInnings',
+          'isPublic', 'teamsJson', 'resultsJson', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'city', 'ballType', 'oversPerInnings',
+          'isPublic', 'teamsJson', 'resultsJson', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.ballType in ['leather', 'tennis', 'box', 'other']
+        && data.oversPerInnings is number && data.oversPerInnings >= 1 && data.oversPerInnings <= 100
+        && data.isPublic is bool
+        && data.teamsJson is string && data.teamsJson.size() >= 2 && data.teamsJson.size() <= 20000
+        && data.resultsJson is string && data.resultsJson.size() >= 2 && data.resultsJson.size() <= 100000
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
     match /users/{userId} {
       allow get, list: if isAuthenticated();
       allow create: if isOwner(userId)
@@ -114,6 +138,21 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid
         && isValidGround(request.resource.data)
         && areImmutableFieldsUnchanged(['id', 'ownerId', 'placeId', 'createdAt']);
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /tournaments/{tournamentId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.isPublic == true || resource.data.ownerId == request.auth.uid);
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.id == tournamentId
+        && isValidTournament(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidTournament(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']);
       allow delete: if isAuthenticated()
         && resource.data.ownerId == request.auth.uid;
     }

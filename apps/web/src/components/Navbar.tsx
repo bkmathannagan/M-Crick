@@ -54,6 +54,12 @@ export function Navbar() {
             Tournaments
           </Link>
           <Link
+            href="/leaderboards"
+            className="hidden rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-slate-100 sm:inline dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Rankings
+          </Link>
+          <Link
             href="/captain"
             className="rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           >
