@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Image,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -89,9 +90,11 @@ export function LoginScreen({
     <SafeAreaView style={styles.safe}>
       <View style={styles.card}>
         <View style={styles.brandRow}>
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>M</Text>
-          </View>
+          <Image
+            source={require("../../assets/icon.png")}
+            style={styles.logoImg}
+            resizeMode="contain"
+          />
           <View>
             <Text style={styles.title}>M-Crick Scorer</Text>
             <Text style={styles.subtitle}>Free Grassroots Live Cricket</Text>
@@ -191,15 +194,11 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  logo: {
-    width: 44,
-    height: 44,
+  logoImg: {
+    width: 56,
+    height: 56,
     borderRadius: 12,
-    backgroundColor: "#059669",
-    alignItems: "center",
-    justifyContent: "center",
   },
-  logoText: { color: "#ffffff", fontSize: 22, fontWeight: "900" },
   title: { fontSize: 20, fontWeight: "900", color: "#0f172a" },
   subtitle: { fontSize: 12, fontWeight: "600", color: "#64748b" },
   form: { gap: 10 },

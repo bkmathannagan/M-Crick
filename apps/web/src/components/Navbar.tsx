@@ -26,10 +26,12 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-sm font-black text-white shadow-sm">
-            M
-          </span>
+        <Link href="/" className="flex items-center gap-2.5">
+          <img
+            src="/icon.png"
+            alt="M-Crick Logo"
+            className="h-9 w-9 rounded-lg border border-slate-200 bg-white object-contain p-0.5 shadow-sm dark:border-slate-700"
+          />
           <div>
             <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
               M-Crick
