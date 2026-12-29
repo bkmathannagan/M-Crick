@@ -2,6 +2,9 @@ packages:
   - "packages/*"
   - "apps/*"
 
+publicHoistPattern:
+  - "*"
+
 allowBuilds:
   esbuild: true
   sharp: true
